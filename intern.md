@@ -56,5 +56,87 @@
 
 ---------
 
+模板方法：定义算法骨架，延迟步骤实现到子类；固定流程，可变逻辑交由子类重写。
+
+迪米特法则：最少知识原则。类只和直接朋友通信，减少对象间依赖，降低耦合。
+
+抽象函数与表示不变量：抽象函数声明规范、无实现；不变量是运行期间恒定不变的约束，保障程序逻辑稳定。
+
+接口，泛型与枚举：接口定义行为契约；泛型实现类型复用、消除类型转换；枚举封装有限固定常量。
+
+```c#
+// 枚举
+public enum JobType
+{
+    Developer, Tester
+}
+
+// 接口：行为契约
+public interface IWorker
+{
+    void Work();
+}
+
+// 模板方法父类（包含抽象方法 + 不变量）
+public abstract class WorkerBase : IWorker
+{
+    // 不变量：每日工作时长固定8小时
+    protected const int WorkHour = 8;
+
+    // 模板方法：固定执行骨架
+    public void Work()
+    {
+        MorningTask();
+        CoreTask(); // 抽象，子类实现
+        AfternoonTask();
+    }
+
+    protected void MorningTask()
+    {
+        Console.WriteLine($"晨会，工作时长基准：{WorkHour}h");
+    }
+    protected abstract void CoreTask(); //抽象函数
+
+    protected void AfternoonTask()
+    {
+        Console.WriteLine("整理日报");
+    }
+}
+
+// 子类实现模板方法
+public class DevWorker : WorkerBase
+{
+    protected override void CoreTask()
+    {
+        Console.WriteLine("编写代码");
+    }
+}
+
+// 泛型工具类
+public class WorkManager<T> where T : WorkerBase
+{
+    // 遵循迪米特法则：只接收WorkerBase，不依赖内部细节
+    public void StartWork(T worker)
+    {
+        worker.Work();
+    }
+}
+
+// 调用
+class Program
+{
+    static void Main()
+    {
+        var dev = new DevWorker();
+        var manager = new WorkManager<DevWorker>();
+        manager.StartWork(dev);
+    }
+}
+```
+
+
+
+---------
+
 
 
