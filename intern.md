@@ -138,5 +138,27 @@ class Program
 
 ---------
 
+外观模式:简化客户端调用，解耦客户端与多个子系统
+
+```c#
+//子系统
+public class Cpu{}
+public class Disk{}
+//外观类
+public class ComputerFacade{
+    private Cpu cpu;
+    private Disk disk;
+    public void Start(){
+        cpu.PowerOn();
+        Disk.Load();
+    }
+}
+//客户端只调用ComputerFacade.Start()
+```
+
+建造者模式:分步创建对象，精细控制构建过程,分离构造与表示，相同流程创建不同实例
+
+---------
+
 
 
