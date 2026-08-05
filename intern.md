@@ -174,5 +174,180 @@ public class ComputerFacade{
 
 ---------
 
+**组合模式**：整体‑部分一致对待，叶子节点和容器实现同一接口，统一遍历。
+
+**迭代器模式**：把集合遍历逻辑抽离到迭代器，集合不暴露内部结构。(原来是太常见了，编程语言直接内置了)
+
+**单例模式**：保证一个类全局只有**一个实例**，提供全局访问点。
+
+**桥接模式**：分离抽象与实现，两者可以独立扩展，避免类爆炸。
+
+**命令模式**：把请求封装成对象，可做撤销、排队、日志记录。
+
+```c++
+#include <iostream>
+#include <vector>
+#include <memory>
+#include <iterator>
+
+//===================== 1.组合模式 =====================
+class Component {
+public:
+    virtual void show() = 0;
+    virtual ~Component() = default;
+};
+
+//叶子节点 文件
+class FileNode : public Component {
+private:
+    std::string name;
+public:
+    FileNode(std::string n) : name(std::move(n)) {}
+    void show() override {
+        std::cout << "文件:" << name << "\n";
+    }
+};
+
+//容器节点 文件夹
+class FolderNode : public Component {
+private:
+    std::string name;
+    std::vector<std::unique_ptr<Component>> children;
+public:
+    FolderNode(std::string n) : name(std::move(n)) {}
+    void add(std::unique_ptr<Component> c) {
+        children.push_back(std::move(c));
+    }
+    void show() override {
+        std::cout << "文件夹:" << name << "\n";
+        for(auto& child : children) {
+            child->show();
+        }
+    }
+};
+
+//===================== 2.迭代器模式 =====================
+template<typename T>
+class MyIterator {
+private:
+    typename std::vector<T>::iterator it;
+public:
+    explicit MyIterator(typename std::vector<T>::iterator i) : it(i) {}
+    T& operator*() { return *it; }
+    MyIterator& operator++() { ++it; return *this; }
+    bool operator!=(const MyIterator& other) const { return it != other.it; }
+};
+
+template<typename T>
+class MyCollection {
+private:
+    std::vector<T> data;
+public:
+    void add(const T& val) { data.push_back(val); }
+    MyIterator<T> begin() { return MyIterator<T>(data.begin()); }
+    MyIterator<T> end()   { return MyIterator<T>(data.end()); }
+};
+
+//===================== 3.单例模式（饿汉） =====================
+class Singleton {
+private:
+    Singleton() = default;
+    static Singleton instance;
+public:
+    Singleton(const Singleton&) = delete;
+    Singleton& operator=(const Singleton&) = delete;
+    static Singleton& getInstance() {
+        return instance;
+    }
+};
+Singleton Singleton::instance;
+
+//===================== 4.桥接模式 =====================
+class Color {
+public:
+    virtual void paint() = 0;
+    virtual ~Color() = default;
+};
+
+class Red : public Color {
+public:
+    void paint() override { std::cout << "红色\n"; }
+};
+
+class Shape {
+protected:
+    std::unique_ptr<Color> color;
+public:
+    explicit Shape(std::unique_ptr<Color> c) : color(std::move(c)) {}
+    virtual void draw() = 0;
+    virtual ~Shape() = default;
+};
+
+class Circle : public Shape {
+public:
+    using Shape::Shape;
+    void draw() override {
+        color->paint();
+        std::cout << "画圆形\n";
+    }
+};
+
+//===================== 5.命令模式 =====================
+class Command {
+public:
+    virtual void execute() = 0;
+    virtual ~Command() = default;
+};
+
+class LightOnCommand : public Command {
+public:
+    void execute() override {
+        std::cout << "开灯\n";
+    }
+};
+
+class Invoker {
+private:
+    std::unique_ptr<Command> cmd;
+public:
+    void setCmd(std::unique_ptr<Command> c) { cmd = std::move(c); }
+    void run() { cmd->execute(); }
+};
+
+//===================== 测试入口 =====================
+int main()
+{
+    //组合模式
+    auto root = std::make_unique<FolderNode>("root");
+    root->add(std::make_unique<FileNode>("a.txt"));
+    root->show();
+
+    //迭代器模式
+    MyCollection<std::string> coll;
+    coll.add("item1");
+    for(auto iter = coll.begin(); iter != coll.end(); ++iter){
+        std::cout << *iter << "\n";
+    }
+
+    //单例模式
+    Singleton& s1 = Singleton::getInstance();
+    Singleton& s2 = Singleton::getInstance();
+    std::cout << (&s1 == &s2) << "\n";
+
+    //桥接模式
+    auto circle = std::make_unique<Circle>(std::make_unique<Red>());
+    circle->draw();
+
+    //命令模式
+    Invoker inv;
+    inv.setCmd(std::make_unique<LightOnCommand>());
+    inv.run();
+
+    return 0;
+}
+```
+
+---------
+
 
 
