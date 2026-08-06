@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="通过 WebSocket 观察 Pi RPC 命令、事件流与 agent_settled 完成语义的本地聊天实验台。"
+    />
+    <title>Pi RPC 对话实验台</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <span>π</span>
+            <i></i>
+          </div>
+          <div>
+            <p class="eyebrow">PI RPC · LOCAL LAB</p>
+            <h1>对话不是一次请求，是一串事件。</h1>
+          </div>
+        </div>
+
+        <div class="runtime-card" aria-label="Pi 运行状态">
+          <div class="runtime-status">
+            <span id="connectionDot" class="status-dot is-starting" aria-hidden="true"></span>
+            <div>
+              <span id="bridgeStatusText" class="runtime-status__label">正在连接桥接服务</span>
+              <span id="bridgeStatusCode" class="runtime-status__code">BRIDGE / STARTING</span>
+            </div>
+          </div>
+          <dl class="model-meta">
+            <div>
+              <dt>Provider</dt>
+              <dd id="providerValue">—</dd>
+            </div>
+            <div>
+              <dt>Model</dt>
+              <dd id="modelValue">—</dd>
+            </div>
+            <div>
+              <dt>Thinking</dt>
+              <dd id="thinkingValue">—</dd>
+            </div>
+          </dl>
+        </div>
+      </header>
+
+      <section class="tool-shelf" aria-labelledby="toolShelfTitle">
+        <div class="tool-shelf__intro">
+          <p id="toolShelfTitle" class="section-kicker">SAFE RPC TOOLS</p>
+          <span id="toolCount" class="tool-count">等待 bridge_status.tools</span>
+        </div>
+        <div id="toolChips" class="tool-chips" aria-live="polite">
+          <span class="tool-chip is-placeholder">工具清单尚未到达</span>
+        </div>
+      </section>
+
+      <section class="lifecycle-card" aria-labelledby="lifecycleTitle">
+        <div class="lifecycle-intro">
+          <p id="lifecycleTitle" class="section-kicker">单轮状态</p>
+          <p id="phaseDescription" class="phase-description">等待 Pi 完成初始化</p>
+        </div>
+        <ol id="lifecycleTrack" class="lifecycle-track" aria-label="RPC 单轮生命周期">
+          <li class="lifecycle-step is-active" data-phase="idle">
+            <span class="step-node">01</span>
+            <span class="step-label">idle</span>
+          </li>
+          <li class="lifecycle-step" data-phase="sending">
+            <span class="step-node">02</span>
+            <span class="step-label">sending</span>
+          </li>
+          <li class="lifecycle-step" data-phase="accepted">
+            <span class="step-node">03</span>
+            <span class="step-label">accepted</span>
+          </li>
+          <li class="lifecycle-step" data-phase="streaming">
+            <span class="step-node">04</span>
+            <span class="step-label">streaming</span>
+          </li>
+          <li class="lifecycle-step" data-phase="settled">
+            <span class="step-node">05</span>
+            <span class="step-label">settled</span>
+          </li>
+        </ol>
+        <div class="completion-rules" aria-label="RPC 异常完成边界">
+          <div class="completion-rule" title="prompt 的 response 只表示命令已被接受">
+            <span>accepted</span>
+            <b>≠</b>
+            <span>complete</span>
+          </div>
+          <div class="completion-rule completion-rule--fault" title="局部工具失败仍需等待整个业务轮次收口">
+            <span>tool failure</span>
+            <b>≠</b>
+            <span>turn complete</span>
+          </div>
+        </div>
+      </section>
+
+      <div id="workspace" class="workspace">
+        <section class="panel chat-panel" aria-labelledby="chatTitle">
+          <header class="panel-header chat-header">
+            <div>
+              <p class="section-kicker">CONVERSATION</p>
+              <h2 id="chatTitle">Pi 对话</h2>
+            </div>
+            <div class="chat-header__actions">
+              <button id="newSessionButton" class="button button--quiet" type="button" disabled>
+                新对话
+              </button>
+              <button id="restartButton" class="button button--danger" type="button" hidden disabled>
+                重启 Pi
+              </button>
+            </div>
+          </header>
+
+          <div id="notice" class="notice" role="status" hidden>
+            <span id="noticeText"></span>
+            <button id="noticeDismiss" type="button" aria-label="关闭提示">关闭</button>
+          </div>
+
+          <div id="messageList" class="message-list" aria-live="polite" aria-label="聊天记录"></div>
+
+          <form id="composer" class="composer">
+            <div class="demo-prompts" aria-label="正常工具调用演示 prompt">
+              <span class="demo-prompts__label">TRY NORMAL</span>
+              <button
+                class="demo-prompt"
+                type="button"
+                data-demo-prompt="请调用 workspace_list，列出这个演示项目中允许读取的文件，并按目录简要归类。"
+                disabled
+              >
+                列出项目文件
+              </button>
+              <button
+                class="demo-prompt"
+                type="button"
+                data-demo-prompt="请调用 workspace_read 读取 README.md，然后用三点说明这个 Pi RPC 演示的用途。"
+                disabled
+              >
+                读取 README
+              </button>
+              <button
+                class="demo-prompt"
+                type="button"
+                data-demo-prompt="请调用 text_stats，精确统计下面这段文字的字符、词语和行数：\nPi RPC 工具调用正在工作。"
+                disabled
+              >
+                精确文本统计
+              </button>
+            </div>
+            <section class="fault-lab" aria-labelledby="faultLabTitle">
+              <div class="fault-lab__intro">
+                <span id="faultLabTitle" class="fault-lab__kicker">FAULT LAB · BLACK BOX</span>
+                <p>比较局部失败、工具内重试、降级输出与整轮中止；accepted 后仍由 settled 收口。</p>
+              </div>
+              <div class="fault-lab__scenarios">
+                <button
+                  class="fault-scenario fault-scenario--dependency"
+                  type="button"
+                  data-required-tool="demo_dependency_failure"
+                  data-demo-prompt="请调用 demo_dependency_failure 故意触发一次模拟的上游依赖不可用（HTTP 503）。不要重试；收到 toolResult 后请给出降级回答，并明确区分：模拟依赖失败、Assistant 后续输出、agent_settled 最终收口。"
+                  title="模拟上游 HTTP 503；真实走工具抛错、toolResult 和下一内部 Turn"
+                  hidden
+                  disabled
+                >
+                  <span class="fault-scenario__code">UPSTREAM_UNAVAILABLE</span>
+                  <strong>依赖 503 · 降级回答</strong>
+                  <small>仅当前工具 · 模拟依赖</small>
+                </button>
+                <button
+                  class="fault-scenario fault-scenario--retry"
+                  type="button"
+                  data-required-tool="demo_dependency_retry"
+                  data-demo-prompt="请只调用一次 demo_dependency_retry。该工具会在同一 toolCallId 内模拟第 1 次 HTTP 503、固定退避后第 2 次成功。不要由 Assistant 再次调用工具。请明确区分：attempt 级瞬态失败、工具调用最终成功、Assistant 后续回答，以及 agent_settled 业务轮次收口；同时说明 503、200 和依赖服务均为模拟。"
+                  title="无真实网络：同一 toolCallId 内第一次模拟 503，固定退避后第二次模拟成功"
+                  hidden
+                  disabled
+                >
+                  <span class="fault-scenario__code">SIM 503 → BACKOFF → 200</span>
+                  <strong>503 自动重试 · 第 2 次成功</strong>
+                  <small>同一 toolCallId · 工具内重试</small>
+                </button>
+                <button
+                  class="fault-scenario fault-scenario--timeout"
+                  type="button"
+                  data-required-tool="demo_timeout"
+                  data-demo-prompt="请调用 demo_timeout 故意触发一次局部工具超时。失败后不要重试；请根据 toolResult 说明错误类型、影响范围、为什么 Assistant 仍能继续，并明确指出：工具失败不等于整轮结束，整个 RPC 业务轮次只有在 agent_settled 到达后才算完成。"
+                  title="触发可恢复的工具级超时，观察失败与收口链路"
+                  hidden
+                  disabled
+                >
+                  <span class="fault-scenario__code">TIMEOUT · 700MS</span>
+                  <strong>局部工具超时</strong>
+                  <small>仅当前工具 · 不自动重试</small>
+                </button>
+                <button
+                  class="fault-scenario fault-scenario--abort"
+                  type="button"
+                  data-demo-prompt="请不要调用工具，直接用至少 20 个编号步骤详细解释 accepted、message_end、agent_end 与 agent_settled 的区别。我会在你持续生成时点击“停止”，用来演练用户 abort。"
+                  title="发送后在流式输出期间点击停止；abort response 仍不是完成点"
+                  disabled
+                >
+                  <span class="fault-scenario__code">USER_ABORT</span>
+                  <strong>生成中点击“停止”</strong>
+                  <small>整个业务轮次 · 仍等 settled</small>
+                </button>
+              </div>
+              <p class="fault-lab__boundary">
+                自动重试只适用于这里模拟的只读幂等操作；Pi 进程或传输故障会升格为顶部全局提示，未收到 agent_settled 时只能标记“中断”。
+              </p>
+            </section>
+            <label class="visually-hidden" for="promptInput">发送给 Pi 的消息</label>
+            <textarea
+              id="promptInput"
+              rows="1"
+              maxlength="8000"
+              placeholder="等待 Pi 就绪…"
+              autocomplete="off"
+              spellcheck="true"
+              disabled
+            ></textarea>
+            <div class="composer-footer">
+              <div class="composer-hint">
+                <span><kbd>Enter</kbd> 发送 · <kbd>Shift</kbd> + <kbd>Enter</kbd> 换行</span>
+                <span id="characterCount">0 / 8000</span>
+              </div>
+              <div class="composer-actions">
+                <button id="abortButton" class="button button--stop" type="button" disabled>
+                  <span class="stop-icon" aria-hidden="true"></span>
+                  停止
+                </button>
+                <button id="sendButton" class="button button--primary" type="submit" disabled>
+                  发送
+                  <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <aside id="protocolPanel" class="panel protocol-panel" aria-labelledby="protocolTitle">
+          <header class="panel-header protocol-header">
+            <div class="protocol-heading-text">
+              <p class="section-kicker">LIVE JSONL</p>
+              <h2 id="protocolTitle">RPC 协议轨道</h2>
+            </div>
+            <div class="protocol-header__tools">
+              <span id="traceCount" class="trace-count">0 / 200</span>
+              <button
+                id="protocolToggle"
+                class="protocol-toggle"
+                type="button"
+                aria-controls="protocolBody"
+                aria-expanded="true"
+                aria-label="收起 RPC 协议轨道"
+              >
+                <span class="toggle-label">收起</span>
+                <span class="toggle-arrow" aria-hidden="true">›</span>
+              </button>
+            </div>
+          </header>
+
+          <div id="protocolBody" class="protocol-body">
+            <div class="protocol-legend" aria-label="事件方向图例">
+              <span><i class="legend-dot legend-dot--out"></i>WEB → PI</span>
+              <span><i class="legend-dot legend-dot--in"></i>PI → WEB</span>
+              <span><i class="legend-dot legend-dot--tool"></i>TOOL EVENT</span>
+              <span class="thinking-note">thinking 内容已隐藏</span>
+            </div>
+            <ol id="protocolList" class="protocol-list" aria-live="polite"></ol>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </body>
+</html>
